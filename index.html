@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Age Predictor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            margin: 30px 0;
+            background: #f8f9ff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+        }
+
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background: #e8ebff;
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 3em;
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .upload-text {
+            color: #333;
+            font-size: 1.2em;
+            margin-bottom: 10px;
+        }
+
+        .upload-subtext {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .image-preview {
+            max-width: 100%;
+            max-height: 400px;
+            border-radius: 10px;
+            margin: 20px 0;
+            display: none;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        .canvas-container {
+            position: relative;
+            display: inline-block;
+            margin: 20px 0;
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+        }
+
+        .results {
+            background: #f8f9ff;
+            border-radius: 15px;
+            padding: 25px;
+            margin: 25px 0;
+            display: none;
+        }
+
+        .age-result {
+            font-size: 2em;
+            color: #667eea;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .gender-result {
+            font-size: 1.2em;
+            color: #666;
+            margin-bottom: 15px;
+        }
+
+        .confidence {
+            font-size: 0.9em;
+            color: #888;
+        }
+
+        .loading {
+            display: none;
+            color: #667eea;
+            font-size: 1.1em;
+            margin: 20px 0;
+        }
+
+        .loading::after {
+            content: "...";
+            animation: dots 2s infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: "."; }
+            40% { content: ".."; }
+            60% { content: "..."; }
+            80%, 100% { content: ""; }
+        }
+
+        .error {
+            background: #ffe6e6;
+            border: 1px solid #ffcccc;
+            color: #cc0000;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            display: none;
+        }
+
+        .try-again-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1em;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: background 0.3s ease;
+        }
+
+        .try-again-btn:hover {
+            background: #764ba2;
+        }
+
+        .model-status {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 20px;
+            padding: 10px;
+            background: #f0f0f0;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .model-status.loading {
+            display: block;
+            color: #667eea;
+        }
+
+        .model-status.ready {
+            display: block;
+            color: #4CAF50;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 AI Age Predictor</h1>
+        <p class="subtitle">Upload a photo and let AI predict the age of the person!</p>
+        
+        <div class="model-status" id="modelStatus">Loading AI models...</div>
+        
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon">📸</div>
+            <div class="upload-text">Click here or drag & drop an image</div>
+            <div class="upload-subtext">Supports JPG, PNG, GIF (max 10MB)</div>
+        </div>
+        
+        <input type="file" id="fileInput" accept="image/*">
+        
+        <div class="canvas-container">
+            <canvas id="imageCanvas" style="display: none;"></canvas>
+            <canvas id="overlay"></canvas>
+        </div>
+        
+        <img id="imagePreview" class="image-preview" alt="Preview">
+        
+        <div class="loading" id="loadingText">Analyzing image</div>
+        
+        <div class="results" id="results">
+            <div class="age-result" id="ageResult"></div>
+            <div class="gender-result" id="genderResult"></div>
+            <div class="confidence" id="confidenceResult"></div>
+        </div>
+        
+        <div class="error" id="errorMessage">
+            <strong>Oops!</strong> <span id="errorText"></span>
+            <br>
+            <button class="try-again-btn" onclick="resetInterface()">Try Another Image</button>
+        </div>
+        
+        <button class="try-again-btn" id="tryAgainBtn" onclick="resetInterface()" style="display: none;">Analyze Another Image</button>
+    </div>
+
+    <!-- Load face-api.js from CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+    
+    <script>
+        // Global variables
+        let modelsLoaded = false;
+        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
+        
+        // DOM elements
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const imagePreview = document.getElementById('imagePreview');
+        const imageCanvas = document.getElementById('imageCanvas');
+        const overlay = document.getElementById('overlay');
+        const loadingText = document.getElementById('loadingText');
+        const results = document.getElementById('results');
+        const ageResult = document.getElementById('ageResult');
+        const genderResult = document.getElementById('genderResult');
+        const confidenceResult = document.getElementById('confidenceResult');
+        const errorMessage = document.getElementById('errorMessage');
+        const errorText = document.getElementById('errorText');
+        const tryAgainBtn = document.getElementById('tryAgainBtn');
+        const modelStatus = document.getElementById('modelStatus');
+
+        // Initialize the application
+        async function initializeApp() {
+            try {
+                modelStatus.textContent = 'Loading AI models...';
+                modelStatus.className = 'model-status loading';
+                
+                // Load required models
+                await Promise.all([
+                    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+                    faceapi.nets.ageGenderNet.loadFromUri(MODEL_URL),
+                    faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL)
+                ]);
+                
+                modelsLoaded = true;
+                modelStatus.textContent = '✅ AI models loaded successfully!';
+                modelStatus.className = 'model-status ready';
+                
+                console.log('All models loaded successfully');
+                
+                // Hide model status after 3 seconds
+                setTimeout(() => {
+                    modelStatus.style.display = 'none';
+                }, 3000);
+                
+            } catch (error) {
+                console.error('Error loading models:', error);
+                modelStatus.textContent = '❌ Error loading AI models. Please refresh the page.';
+                modelStatus.style.color = '#cc0000';
+            }
+        }
+
+        // Set up event listeners
+        function setupEventListeners() {
+            // Upload area click
+            uploadArea.addEventListener('click', () => {
+                if (modelsLoaded) {
+                    fileInput.click();
+                }
+            });
+
+            // File input change
+            fileInput.addEventListener('change', handleFileSelect);
+
+            // Drag and drop events
+            uploadArea.addEventListener('dragover', handleDragOver);
+            uploadArea.addEventListener('drop', handleDrop);
+            uploadArea.addEventListener('dragleave', handleDragLeave);
+            
+            // Prevent default drag behaviors on the entire document
+            document.addEventListener('dragover', (e) => e.preventDefault());
+            document.addEventListener('drop', (e) => e.preventDefault());
+        }
+
+        // Handle drag over
+        function handleDragOver(e) {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        }
+
+        // Handle drag leave
+        function handleDragLeave(e) {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+        }
+
+        // Handle drop
+        function handleDrop(e) {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            
+            if (!modelsLoaded) {
+                showError('Please wait for models to load before uploading an image.');
+                return;
+            }
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        }
+
+        // Handle file selection
+        function handleFileSelect(e) {
+            if (!modelsLoaded) {
+                showError('Please wait for models to load before uploading an image.');
+                return;
+            }
+            
+            const file = e.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        }
+
+        // Handle file processing
+        function handleFile(file) {
+            // Validate file type
+            if (!file.type.startsWith('image/')) {
+                showError('Please select a valid image file (JPG, PNG, GIF).');
+                return;
+            }
+
+            // Validate file size (10MB limit)
+            if (file.size > 10 * 1024 * 1024) {
+                showError('File size too large. Please select an image smaller than 10MB.');
+                return;
+            }
+
+            // Reset interface
+            hideError();
+            hideResults();
+            
+            // Read and display the file
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                imagePreview.src = e.target.result;
+                imagePreview.style.display = 'block';
+                
+                // Start analysis
+                setTimeout(() => analyzeImage(e.target.result), 100);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Analyze the image
+        async function analyzeImage(imageSrc) {
+            try {
+                showLoading();
+                
+                // Create an image element
+                const img = new Image();
+                img.onload = async () => {
+                    try {
+                        // Set up canvas
+                        const canvas = imageCanvas;
+                        const ctx = canvas.getContext('2d');
+                        
+                        // Set canvas size to match image
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                        canvas.style.width = imagePreview.width + 'px';
+                        canvas.style.height = imagePreview.height + 'px';
+                        canvas.style.display = 'block';
+                        
+                        // Draw image on canvas
+                        ctx.drawImage(img, 0, 0);
+                        
+                        // Detect faces with age and gender
+                        const detections = await faceapi
+                            .detectAllFaces(canvas, new faceapi.TinyFaceDetectorOptions())
+                            .withAgeAndGender();
+
+                        if (detections.length === 0) {
+                            throw new Error('No faces detected in the image. Please try another image with a clear face.');
+                        }
+
+                        // Get the first face detection
+                        const detection = detections[0];
+                        
+                        // Draw face detection box
+                        drawFaceDetection(detection);
+                        
+                        // Display results
+                        displayResults(detection);
+                        
+                    } catch (error) {
+                        console.error('Analysis error:', error);
+                        showError(error.message || 'Error analyzing the image. Please try again.');
+                    } finally {
+                        hideLoading();
+                    }
+                };
+                
+                img.onerror = () => {
+                    hideLoading();
+                    showError('Error loading the image. Please try another file.');
+                };
+                
+                img.src = imageSrc;
+                
+            } catch (error) {
+                console.error('Analysis error:', error);
+                hideLoading();
+                showError('Error analyzing the image. Please try again.');
+            }
+        }
+
+        // Draw face detection box
+        function drawFaceDetection(detection) {
+            const canvas = overlay;
+            const ctx = canvas.getContext('2d');
+            
+            // Clear previous drawings
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Set canvas size to match image preview
+            const rect = imagePreview.getBoundingClientRect();
+            canvas.width = imagePreview.width;
+            canvas.height = imagePreview.height;
+            canvas.style.width = imagePreview.width + 'px';
+            canvas.style.height = imagePreview.height + 'px';
+            
+            // Calculate scale factors
+            const scaleX = imagePreview.width / imageCanvas.width;
+            const scaleY = imagePreview.height / imageCanvas.height;
+            
+            // Draw detection box
+            const box = detection.detection.box;
+            ctx.strokeStyle = '#667eea';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(
+                box.x * scaleX,
+                box.y * scaleY,
+                box.width * scaleX,
+                box.height * scaleY
+            );
+            
+            // Draw age and gender label
+            const age = Math.round(detection.age);
+            const gender = detection.gender;
+            const genderProb = Math.round(detection.genderProbability * 100);
+            
+            ctx.fillStyle = '#667eea';
+            ctx.font = 'bold 16px Arial';
+            ctx.fillText(
+                `${age} years, ${gender} (${genderProb}%)`,
+                box.x * scaleX,
+                box.y * scaleY - 10
+            );
+        }
+
+        // Display results
+        function displayResults(detection) {
+            const age = Math.round(detection.age);
+            const gender = detection.gender;
+            const genderConfidence = Math.round(detection.genderProbability * 100);
+            
+            ageResult.textContent = `Estimated Age: ${age} years`;
+            genderResult.textContent = `Gender: ${gender}`;
+            confidenceResult.textContent = `Confidence: ${genderConfidence}%`;
+            
+            results.style.display = 'block';
+            tryAgainBtn.style.display = 'inline-block';
+        }
+
+        // Show loading state
+        function showLoading() {
+            loadingText.style.display = 'block';
+            hideError();
+            hideResults();
+        }
+
+        // Hide loading state
+        function hideLoading() {
+            loadingText.style.display = 'none';
+        }
+
+        // Show error message
+        function showError(message) {
+            errorText.textContent = message;
+            errorMessage.style.display = 'block';
+            hideLoading();
+            hideResults();
+        }
+
+        // Hide error message
+        function hideError() {
+            errorMessage.style.display = 'none';
+        }
+
+        // Hide results
+        function hideResults() {
+            results.style.display = 'none';
+            tryAgainBtn.style.display = 'none';
+        }
+
+        // Reset interface
+        function resetInterface() {
+            imagePreview.style.display = 'none';
+            imageCanvas.style.display = 'none';
+            overlay.getContext('2d').clearRect(0, 0, overlay.width, overlay.height);
+            fileInput.value = '';
+            hideError();
+            hideResults();
+            hideLoading();
+        }
+
+        // Initialize the application when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeApp();
+            setupEventListeners();
+        });
+    </script>
+</body>
+</html>

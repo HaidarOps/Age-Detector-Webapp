@@ -1,0 +1,21 @@
+{
+  "name": "facial-age-recognition-website",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  },
+  "scripts": {
+    "start": "live-server --port=8080",
+    "build": "webpack --mode=production",
+    "dev": "webpack --mode=development --watch"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+
+    "@vladmandic/face-api": "^1.7.15",
+
+  }
+}
